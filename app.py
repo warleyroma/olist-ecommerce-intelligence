@@ -24,12 +24,15 @@ st.markdown(f"""
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 html, body, [class*='css'] {{ font-family: Inter, sans-serif; }}
 .stApp {{ background: {BG}; }}
-.block-container {{ padding-top: 1.05rem; padding-bottom: 1.5rem; max-width: 1600px; }}
+.block-container {{ padding-top: 0.10rem; padding-bottom: 1.2rem; max-width: 1600px; }}
+[data-testid='stAppViewBlockContainer'] {{ padding-top: 0.10rem; }}
+[data-testid='stHeader'] {{ height: 1.8rem; }}
 header[data-testid='stHeader'] {{ background: transparent; }}
 div[data-testid='stMetric'] {{ background: white; border: 1px solid #E5EBF0; padding: 13px 16px; border-radius: 5px; min-height: 104px; }}
 div[data-testid='stMetricLabel'] {{ color: #536575; font-size: 0.82rem; }}
 div[data-testid='stMetricValue'] {{ color: #164B68; font-size: 1.75rem; }}
 .section-bar {{ background:{NAVY}; color:white; font-weight:600; text-align:center; padding:7px 10px; margin: 2px 0 8px 0; border-radius:2px; font-size:0.88rem; }}
+.insight-box {{ background:#EAF2F7; border-left:4px solid {NAVY}; padding:9px 12px; margin:0 0 10px 0; color:#29485D; font-size:0.80rem; line-height:1.45; border-radius:2px; }}
 .brand {{ display:flex; align-items:center; gap:10px; padding:4px 0 10px 0; }}
 .brand-mark {{ width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#0C4772,#23A6A6); color:white; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:17px; }}
 .brand-name {{ color:#173F5A; font-size:1.45rem; font-weight:700; letter-spacing:-1px; }}
@@ -169,6 +172,14 @@ def section(title):
     st.markdown(f"<div class='section-bar'>{title}</div>", unsafe_allow_html=True)
 
 
+def insight(text):
+    """Apresenta a pergunta de negócio e orienta a leitura do gráfico."""
+    st.markdown(
+        f"<div class='insight-box'>{text}</div>",
+        unsafe_allow_html=True,
+    )
+
+
 def chart_layout(fig, height=300):
     fig.update_layout(height=height, margin=dict(l=12, r=12, t=15, b=12), paper_bgcolor="white", plot_bgcolor="white", font=dict(family="Inter", size=10, color="#526575"), legend=dict(orientation="h", y=-0.22), hoverlabel=dict(bgcolor="white"))
     fig.update_xaxes(showgrid=False, linecolor="#E8EDF1")
@@ -225,7 +236,8 @@ def overview(sales, orders, products, sellers, payments, reviews):
 
     left, right = st.columns([0.39, 0.61], gap="small")
     with left:
-        section("PRESENÇA GEOGRÁFICA")
+        section("ONDE ESTÃO OS CLIENTES E A RECEITA?")
+        insight("O tamanho dos pontos representa a quantidade de pedidos; a intensidade da cor representa o faturamento. Observe os estados que concentram maior participação para identificar os principais mercados da operação.")
         # Coordenadas aproximadas dos centroides estaduais para uma visão comparativa por UF.
         coords = {"AC":(-9.02,-70.81),"AL":(-9.57,-36.78),"AM":(-3.47,-65.10),"AP":(1.41,-51.77),"BA":(-12.96,-41.70),"CE":(-5.20,-39.53),"DF":(-15.79,-47.88),"ES":(-19.19,-40.34),"GO":(-15.98,-49.86),"MA":(-5.42,-45.44),"MG":(-18.51,-44.56),"MS":(-20.77,-54.78),"MT":(-12.64,-55.42),"PA":(-3.79,-52.48),"PB":(-7.12,-36.72),"PE":(-8.38,-37.86),"PI":(-7.72,-42.73),"PR":(-24.89,-51.55),"RJ":(-22.25,-42.66),"RN":(-5.81,-36.59),"RO":(-10.83,-63.34),"RR":(2.05,-61.40),"RS":(-30.17,-53.50),"SC":(-27.45,-50.95),"SE":(-10.57,-37.45),"SP":(-22.19,-48.79),"TO":(-10.25,-48.25)}
         geo = sales.groupby("customer_state", as_index=False).agg(revenue=("price","sum"), orders=("order_id","nunique"))
@@ -238,7 +250,8 @@ def overview(sales, orders, products, sellers, payments, reviews):
         st.plotly_chart(fig_map, use_container_width=True, config={"displayModeBar":False})
         st.caption("Distribuição por estado do cliente. Pontos posicionados em centroides estaduais.")
     with right:
-        section("EVOLUÇÃO DAS VENDAS")
+        section("COMO PEDIDOS E FATURAMENTO EVOLUÍRAM?")
+        insight("As barras mostram a quantidade de pedidos e a linha mostra o faturamento mensal. Compare os movimentos: quando a receita cresce mais ou menos que os pedidos, pode haver mudança no valor médio vendido.")
         trend = sales.groupby("purchase_month", as_index=False).agg(orders=("order_id","nunique"), revenue=("price","sum")).sort_values("purchase_month")
         fig = go.Figure()
         fig.add_trace(go.Bar(x=trend["purchase_month"], y=trend["orders"], name="Pedidos", marker_color=BLUE, yaxis="y"))
@@ -248,14 +261,16 @@ def overview(sales, orders, products, sellers, payments, reviews):
 
     c1, c2 = st.columns([0.62, 0.38], gap="small")
     with c1:
-        section("CATEGORIAS DE PRODUTOS")
+        section("QUAIS CATEGORIAS MAIS CONTRIBUEM PARA A RECEITA?")
+        insight("Cada bloco representa o faturamento de uma categoria. Blocos maiores indicam maior contribuição financeira. Use a comparação para identificar categorias relevantes e possíveis concentrações de receita.")
         cat = sales.groupby("category", as_index=False).agg(revenue=("price","sum"), items=("order_item_id","count")).sort_values("revenue", ascending=False).head(18)
         fig_cat = px.treemap(cat, path=["category"], values="revenue", color="revenue", color_continuous_scale=["#C8E0EF", "#075B83"], hover_data={"items":True,"revenue":":,.2f"})
         fig_cat.update_traces(textinfo="label+value", texttemplate="%{label}<br>R$ %{value:,.0f}", textfont=dict(size=10))
         fig_cat.update_layout(height=300, margin=dict(l=3,r=3,t=3,b=3), paper_bgcolor="white", font=dict(size=10,color="#FFFFFF"), coloraxis_showscale=False)
         st.plotly_chart(fig_cat, use_container_width=True, config={"displayModeBar":False})
     with c2:
-        section("AVALIAÇÕES DOS CLIENTES")
+        section("QUAL É A PERCEPÇÃO DOS CLIENTES?")
+        insight("A distribuição mostra a participação de cada nota nas avaliações registradas. Dê atenção às notas baixas, pois elas podem sinalizar problemas na experiência de compra ou entrega.")
         score = orders["review_score"].dropna().round().astype(int).value_counts().reindex([1,2,3,4,5], fill_value=0).reset_index()
         score.columns = ["Nota", "Avaliações"]
         fig_score = px.pie(score, names="Nota", values="Avaliações", hole=0, color="Nota", color_discrete_map={1:"#D85C61",2:"#E99A78",3:"#D7B66C",4:"#91B7A2",5:"#55A35C"})
@@ -270,12 +285,14 @@ def detail_tabs(sales, orders, products, sellers, payments, reviews):
     with tabs[0]:
         overview(sales, orders, products, sellers, payments, reviews)
     with tabs[1]:
-        section("STATUS DOS PEDIDOS")
+        section("EM QUE ETAPA ESTÃO OS PEDIDOS?")
+        insight("A distribuição por status revela a situação dos pedidos no fluxo operacional. Compare os pedidos concluídos com os ainda em processamento, cancelados ou indisponíveis para localizar possíveis pontos de atenção.")
         status = orders["order_status"].value_counts().rename_axis("Status").reset_index(name="Pedidos")
         st.plotly_chart(chart_layout(px.bar(status, x="Status", y="Pedidos", color="Status", color_discrete_sequence=[BLUE,NAVY,LIGHT_BLUE,RED])), use_container_width=True)
         st.dataframe(orders[["order_id","order_status","order_purchase_timestamp","customer_state"]].head(500), use_container_width=True, hide_index=True)
     with tabs[2]:
-        section("PERFIL E DISTRIBUIÇÃO DOS CLIENTES")
+        section("ONDE A BASE DE CLIENTES SE CONCENTRA E QUANTOS VOLTAM A COMPRAR?")
+        insight("O gráfico por estado mostra onde a base está concentrada. O gráfico de pedidos por cliente ajuda a distinguir compras únicas de recorrência, informação importante para avaliar retenção.")
         a,b = st.columns(2)
         with a:
             by_state = orders.groupby("customer_state", as_index=False).agg(clientes=("customer_unique_id","nunique")).sort_values("clientes",ascending=False).head(15)
@@ -284,18 +301,21 @@ def detail_tabs(sales, orders, products, sellers, payments, reviews):
             repeat = orders.groupby("customer_unique_id")["order_id"].nunique().value_counts().sort_index().head(8).rename_axis("Pedidos por cliente").reset_index(name="Clientes")
             st.plotly_chart(chart_layout(px.bar(repeat,x="Pedidos por cliente",y="Clientes",color_discrete_sequence=[NAVY]),320),use_container_width=True)
     with tabs[3]:
-        section("DESEMPENHO DOS VENDEDORES")
+        section("QUAIS VENDEDORES MAIS CONTRIBUEM PARA O FATURAMENTO?")
+        insight("O ranking destaca os vendedores com maior faturamento associado aos itens vendidos. A tabela complementa a leitura com pedidos e itens, permitindo observar concentração e diferenças de escala.")
         seller = sales.groupby("seller_id",as_index=False).agg(faturamento=("price","sum"),pedidos=("order_id","nunique"),itens=("order_item_id","count")).sort_values("faturamento",ascending=False).head(20)
         st.plotly_chart(chart_layout(px.bar(seller.sort_values("faturamento"),x="faturamento",y="seller_id",orientation="h",color_discrete_sequence=[BLUE]),420),use_container_width=True)
         st.dataframe(seller, use_container_width=True, hide_index=True)
     with tabs[4]:
-        section("MEIOS DE PAGAMENTO")
+        section("QUAIS MEIOS MOVIMENTAM MAIS VALOR E MAIS TRANSAÇÕES?")
+        insight("O gráfico de participação compara o valor financeiro por meio de pagamento; o gráfico de barras compara a quantidade de registros. As duas métricas respondem a perguntas diferentes e devem ser analisadas em conjunto.")
         p = payments.groupby("payment_type",as_index=False).agg(valor=("payment_value","sum"),transacoes=("order_id","count"))
         a,b = st.columns(2)
         with a: st.plotly_chart(chart_layout(px.pie(p,names="payment_type",values="valor",hole=.45)),use_container_width=True)
         with b: st.plotly_chart(chart_layout(px.bar(p,x="payment_type",y="transacoes",color_discrete_sequence=[BLUE])),use_container_width=True)
     with tabs[5]:
-        section("PRAZO E PONTUALIDADE DAS ENTREGAS")
+        section("A ENTREGA ACONTECE NO PRAZO PROMETIDO?")
+        insight("Compare o prazo médio realizado com o estimado e observe o percentual de entregas no prazo. O histograma mostra a dispersão dos dias de entrega e ajuda a identificar atrasos mais longos.")
         delivered = orders.dropna(subset=["order_delivered_customer_date","order_estimated_delivery_date","order_purchase_timestamp"]).copy()
         delivered["dias_real"] = (delivered["order_delivered_customer_date"]-delivered["order_purchase_timestamp"]).dt.days
         delivered["dias_estimado"] = (delivered["order_estimated_delivery_date"]-delivered["order_purchase_timestamp"]).dt.days
@@ -306,12 +326,12 @@ def detail_tabs(sales, orders, products, sellers, payments, reviews):
         c.metric("Entregas no prazo",f"{(delivered['pontualidade']=='No prazo').mean()*100:.1f}%" if len(delivered) else "—")
         st.plotly_chart(chart_layout(px.histogram(delivered,x="dias_real",color="pontualidade",nbins=35,barmode="overlay",opacity=.75)),use_container_width=True)
     with tabs[6]:
-        section("DESEMPENHO POR CATEGORIA")
+        section("QUAIS CATEGORIAS LIDERAM EM RECEITA E VOLUME?")
+        insight("A tabela compara faturamento, itens vendidos e pedidos por categoria. Uma categoria pode liderar em volume sem liderar em receita; avalie as três métricas para entender sua contribuição.")
         cat = sales.groupby("category",as_index=False).agg(faturamento=("price","sum"),itens=("order_item_id","count"),pedidos=("order_id","nunique")).sort_values("faturamento",ascending=False)
         st.dataframe(cat, use_container_width=True, hide_index=True)
 
 
-st.title(" ")
 missing = [name for name in FILES.values() if locate_file(name) is None]
 if missing:
     st.info("Os arquivos do dataset ainda não estão na pasta data/raw. O aplicativo tentará baixá-los do Kaggle automaticamente.")
