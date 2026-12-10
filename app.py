@@ -1,5 +1,5 @@
 from pathlib import Path
-import os, json, subprocess, sys, zipfile
+import os, json
 import pandas as pd
 import streamlit as st
 import plotly.express as px
@@ -72,13 +72,39 @@ def prepare_kaggle_credentials():
 
 
 def download_dataset():
+    """Baixa e extrai o dataset usando a API Python oficial do Kaggle.
+
+    Não usa `python -m kaggle`: a distribuição atual do pacote Kaggle
+    não disponibiliza necessariamente o módulo kaggle.__main__.
+    """
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     prepare_kaggle_credentials()
-    cmd = [sys.executable, "-m", "kaggle", "datasets", "download", "-d", DATASET, "-p", str(RAW_DIR), "--unzip"]
-    result = subprocess.run(cmd, capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError((result.stderr or result.stdout or "Falha no download do Kaggle.")[-2500:])
-    # O Kaggle pode deixar o ZIP na pasta; os CSVs já são extraídos pelo --unzip.
+
+    try:
+        from kaggle.api.kaggle_api_extended import KaggleApi
+
+        api = KaggleApi()
+        api.authenticate()
+        api.dataset_download_files(
+            DATASET,
+            path=str(RAW_DIR),
+            unzip=True,
+            quiet=False,
+        )
+    except Exception as exc:
+        raise RuntimeError(
+            "Falha ao autenticar ou baixar o dataset pela API do Kaggle. "
+            "Confira KAGGLE_USERNAME e KAGGLE_KEY nos Secrets do Streamlit, "
+            "e verifique se sua conta Kaggle aceitou as regras do dataset. "
+            f"Detalhes: {exc}"
+        ) from exc
+
+    missing_after_download = [name for name in FILES.values() if locate_file(name) is None]
+    if missing_after_download:
+        raise RuntimeError(
+            "Download concluído, mas estes CSVs não foram encontrados em data/raw: "
+            + ", ".join(missing_after_download)
+        )
 
 
 def locate_file(filename):
