@@ -24,9 +24,7 @@ st.markdown(f"""
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 html, body, [class*='css'] {{ font-family: Inter, sans-serif; }}
 .stApp {{ background: {BG}; }}
-.block-container {{ padding-top: 0.10rem; padding-bottom: 1.2rem; max-width: 1600px; }}
-[data-testid='stAppViewBlockContainer'] {{ padding-top: 0.10rem; }}
-[data-testid='stHeader'] {{ height: 1.8rem; }}
+.block-container {{ padding-top: 0.55rem; padding-bottom: 1.2rem; max-width: 1600px; }}
 header[data-testid='stHeader'] {{ background: transparent; }}
 div[data-testid='stMetric'] {{ background: white; border: 1px solid #E5EBF0; padding: 13px 16px; border-radius: 5px; min-height: 104px; }}
 div[data-testid='stMetricLabel'] {{ color: #536575; font-size: 0.82rem; }}
